@@ -1,0 +1,30 @@
+package com.cts.servicerequest.client;
+
+import com.cts.servicerequest.dto.CitizenResponseDto;
+import org.springframework.stereotype.Component;
+
+/**
+ * Fallback implementation for CitizenServiceClient.
+ *
+ * When citizen-service is down or the circuit breaker is open,
+ * this class is used instead of calling the actual service.
+ * Service-request operations proceed but citizen name enrichment
+ * returns a safe placeholder value.
+ */
+@Component
+public class CitizenServiceFallback implements CitizenServiceClient {
+
+    @Override
+    public ApiResponseWrapper<CitizenResponseDto> getCitizenById(Long id) {
+        CitizenResponseDto fallbackCitizen = new CitizenResponseDto();
+        fallbackCitizen.setUserId(id);
+        fallbackCitizen.setName("Citizen (Service Unavailable)");
+        fallbackCitizen.setStatus("UNKNOWN");
+
+        ApiResponseWrapper<CitizenResponseDto> wrapper = new ApiResponseWrapper<>();
+        wrapper.setStatus("FALLBACK");
+        wrapper.setMessage("citizen-service is currently unavailable");
+        wrapper.setData(fallbackCitizen);
+        return wrapper;
+    }
+}

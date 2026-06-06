@@ -1,0 +1,127 @@
+package com.cts.service.impl;
+
+import com.cts.dto.response.TaskResponseDTO;
+import com.cts.dto.request.UpdateTaskDto;
+import com.cts.dto.response.WorkOrderResponseDTO;
+import com.cts.mapper.CreateTaskMapper;
+import com.cts.mapper.ResponseTaskMapper;
+import com.cts.mapper.UpdateTaskMapper;
+import com.cts.repository.TaskRepository;
+import com.cts.dto.request.CreateTaskDto;
+import com.cts.dto.response.UserResponseDto;
+import com.cts.exception.ResourceNotFoundException;
+import com.cts.exception.ServiceUnavailableException;
+import com.cts.entity.Task;
+import com.cts.service.TaskService;
+import com.cts.service.WorkOrderClient;
+import com.cts.service.WorkerClient;
+ 
+import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+ 
+import java.util.List;
+ 
+@Service
+public class TaskServiceImpl implements TaskService {
+    @Autowired
+    TaskRepository taskRepository;
+ 
+    @Autowired
+    WorkOrderClient workOrderClient;
+ 
+    @Autowired
+    WorkerClient workerClient;
+    @CircuitBreaker(name="Task-Service", fallbackMethod = "handleFallback")
+    @Override
+    public TaskResponseDTO createTask(CreateTaskDto createTaskDto) {
+        workOrderClient.getWorkOrder(createTaskDto.getWorkOrderId()).orElseThrow(()-> new ResourceNotFoundException("Work order with id " + createTaskDto.getWorkOrderId() + " not found"));
+ 
+        workerClient.getWorker(createTaskDto.getAssignedTo());
+ 
+        Task task = CreateTaskMapper.toEntity(createTaskDto);
+        taskRepository.save(task);
+ 
+        return ResponseTaskMapper.toResponseDto(task);
+    }
+ 
+    @Override
+    public TaskResponseDTO findTaskById(Long id){
+        Task task = taskRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task with id " + id + " not found"));
+        return ResponseTaskMapper.toResponseDto(task);
+    }
+ 
+ 
+    @Override
+    public Task findTaskEntityById(Long id) {
+        return taskRepository.findByTaskIdAndDeletedFalse(id).orElseThrow(() -> new ResourceNotFoundException("Task with id " + id + " not found"));
+    }
+ 
+    @Override
+    public List<TaskResponseDTO> findAllTasks() {
+ 
+        List<Task> tasks = taskRepository.findAllByDeletedFalse().orElseThrow(() -> new ResourceNotFoundException("No tasks found"));
+        return ResponseTaskMapper.toResponseDtoList(tasks);
+    }
+ 
+    @Override
+    public Task updateTaskById(Long id, UpdateTaskDto dto){
+ 
+        Task existingTask = findTaskEntityById(id);
+        UpdateTaskMapper.toEntity(existingTask, dto);
+ 
+        return taskRepository.save(existingTask);
+    }
+ 
+    @Override
+    @Transactional
+    public void deleteTask(Long id) {
+        Task task = findTaskEntityById(id);
+        if(task.isDeleted()){
+            throw new ResourceNotFoundException("Task with id " + id + " does not exist");
+        }
+        task.setDeleted(true);
+        taskRepository.save(task);
+    }
+ 
+    public TaskResponseDTO handleFallback(CreateTaskDto createTaskDto, Throwable e) {
+        System.out.println("Fallback triggered with exception: " + e.getClass().getName() + " - " + e.getMessage());
+        System.out.println("Exception cause: " + (e.getCause() != null ? e.getCause().getClass().getName() : "null"));
+ 
+        // Check if it's a NoFallbackAvailableException and extract the cause
+        Throwable cause = e.getCause();
+        if (cause != null && cause instanceof FeignException feignEx) {
+            System.out.println("Root cause FeignException status: " + feignEx.status());
+            if (feignEx.status() == 404) {
+                // Check which service failed - Worker or WorkOrder
+                if (feignEx.request() != null && feignEx.request().url().contains("/users/workers/")) {
+                    throw new ResourceNotFoundException(
+                            "Worker with id " + createTaskDto.getAssignedTo() + " not found");
+                } else if (feignEx.request() != null && feignEx.request().url().contains("/workorders/")) {
+                    throw new ResourceNotFoundException(
+                            "Work order with id " + createTaskDto.getWorkOrderId() + " not found");
+                }
+            }
+        }
+ 
+        // Handle direct FeignException
+        if (e instanceof FeignException feignEx) {
+            System.out.println("Direct FeignException status: " + feignEx.status());
+            if (feignEx.status() == 404) {
+                if (feignEx.request() != null && feignEx.request().url().contains("/users/workers/")) {
+                    throw new ResourceNotFoundException(
+                            "Worker with id " + createTaskDto.getAssignedTo() + " not found");
+                } else if (feignEx.request() != null && feignEx.request().url().contains("/workorders/")) {
+                    throw new ResourceNotFoundException(
+                            "Work order with id " + createTaskDto.getWorkOrderId() + " not found");
+                }
+            }
+        }
+ 
+        throw new ServiceUnavailableException(
+                "Task service is currently unavailable. Cause: " + e.getClass().getSimpleName());
+    }
+}

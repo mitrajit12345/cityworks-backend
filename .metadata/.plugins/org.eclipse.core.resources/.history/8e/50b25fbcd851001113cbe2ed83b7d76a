@@ -1,0 +1,68 @@
+package com.cts.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import com.cts.dto.CitizenResponseDto;
+import com.cts.dto.ForgotPasswordRequest;
+import com.cts.dto.ForgotUsernameRequest;
+import com.cts.dto.LoginRequest;
+import com.cts.dto.LoginResponse;
+import com.cts.dto.RegisterRequest;
+import com.cts.dto.ResetPasswordRequest;
+import com.cts.service.AuthService;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<String> register(@RequestBody RegisterRequest request) {
+        authService.register(request);
+        return ResponseEntity.ok("User registered successfully");
+    }
+    
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/register")
+    public ResponseEntity<String> adminRegisterUser(@RequestBody RegisterRequest request) {
+        authService.adminRegisterUser(request);
+        return ResponseEntity.ok("User registered successfully");
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
+        LoginResponse response = authService.login(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-username")
+    public ResponseEntity<String> forgotUsername(@RequestBody ForgotUsernameRequest request) {
+        String username = authService.forgotUsername(request);
+        return ResponseEntity.ok("Your username is: " + username);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<String> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        authService.generateResetToken(request.getUsername());
+        return ResponseEntity.ok("Password reset token generated. Check console.");
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<String> resetPassword(@RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok("Password reset successful");
+    }
+    
+    @GetMapping("/citizens/{id}")
+    public ResponseEntity<CitizenResponseDto> getCitizenById(@PathVariable Long id){
+    	return ResponseEntity.ok(authService.getCitizenById(id));
+    }
+}

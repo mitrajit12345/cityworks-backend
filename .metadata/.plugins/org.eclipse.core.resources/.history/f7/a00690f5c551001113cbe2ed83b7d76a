@@ -1,0 +1,13 @@
+package com.cts.service;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+import com.cts.dto.response.WorkOrderResponseDTO;
+
+@FeignClient(name = "WorkOrderService", url = "http://localhost:8082")
+public interface WorkOrderClient {
+    @GetMapping("/api/workorders/{workOrderId}")
+    WorkOrderResponseDTO getWorkOrder(@PathVariable("workOrderId") Long workOrderId);
+}

@@ -1,0 +1,15 @@
+package com.cts.workorderservice.client;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+import java.util.List;
+import java.util.Map;
+
+@FeignClient(name = "completion-evidence-service")
+public interface CompletionEvidenceClient {
+
+    @GetMapping("/api/completion_evidence/work-order/{workOrderId}")
+    List<Map<String, Object>> getEvidenceByWorkOrderId(@PathVariable Long workOrderId);
+}

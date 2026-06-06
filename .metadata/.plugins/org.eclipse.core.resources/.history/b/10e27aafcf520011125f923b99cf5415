@@ -1,0 +1,20 @@
+package com.cts.service;
+
+import java.util.List;
+
+import com.cts.dto.request.CreateCompletionEvidenceRequestDTO;
+import com.cts.dto.response.CompletionEvidenceResponseDTO;
+
+public interface CompletionEvidenceService {
+	
+	CompletionEvidenceResponseDTO addCompletionEvidence(CreateCompletionEvidenceRequestDTO dto);
+	
+	List<CompletionEvidenceResponseDTO> getAllCompletionEvidences();
+	
+	CompletionEvidenceResponseDTO getCompletionEvidenceById(Long id);
+	
+	CompletionEvidenceResponseDTO deleteCompletionById(Long id);
+	
+	CompletionEvidenceResponseDTO getEvidenceByWorkOrderId(Long id);
+
+}

@@ -1,0 +1,5 @@
+package com.cts.workorderservice.dto.response;
+
+public class AssignWorkerResponseDTO {
+
+}

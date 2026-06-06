@@ -1,0 +1,16 @@
+package com.cts.workorderservice.client;
+
+import java.util.List;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import com.cts.workorderservice.dto.response.CompletionEvidenceResponseDTO;
+
+@FeignClient(name = "COMPLETIONEVIDENCE")
+public interface CompletionEvidenceClient {
+
+    @GetMapping("/api/completion_evidence/work-order")
+    List<CompletionEvidenceResponseDTO> getEvidenceByWorkOrderId(@RequestParam Long workOrderId, @RequestParam String status);
+}

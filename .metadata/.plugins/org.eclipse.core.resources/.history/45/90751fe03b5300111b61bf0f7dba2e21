@@ -1,0 +1,97 @@
+package com.cts.service.impl;
+
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.cts.dto.request.CreateTaskDto;
+import com.cts.dto.request.UpdateTaskDto;
+import com.cts.dto.response.TaskResponseDTO;
+import com.cts.entity.Task;
+import com.cts.exception.ResourceNotFoundException;
+import com.cts.mapper.CreateTaskMapper;
+import com.cts.mapper.ResponseTaskMapper;
+import com.cts.mapper.UpdateTaskMapper;
+import com.cts.repository.TaskRepository;
+import com.cts.service.TaskService;
+import com.cts.service.WorkOrderClient;
+import com.cts.service.WorkerClient;
+
+import io.github.resilience4j.retry.annotation.Retry;
+import jakarta.transaction.Transactional;
+
+@Service
+public class TaskServiceImpl implements TaskService {
+    @Autowired
+    TaskRepository taskRepository;
+
+    @Autowired
+    WorkOrderClient workOrderClient;
+    
+    @Autowired
+    WorkerClient workerClient;
+    
+    @Retry(name="Task-Service", fallbackMethod="ResourceNotFound")
+    @Override
+    public TaskResponseDTO createTask(CreateTaskDto createTaskDto) {
+        workOrderClient.getWorkOrder(createTaskDto.getWorkOrderId());
+        
+        workerClient.getWorker(createTaskDto.getAssignedTo());
+        
+        Task task = CreateTaskMapper.toEntity(createTaskDto);
+        taskRepository.save(task);
+
+        return ResponseTaskMapper.toResponseDto(task);
+    }
+
+    @Override
+    public TaskResponseDTO findTaskById(Long id){
+        Task task = taskRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task with id " + id + " not found"));
+        return ResponseTaskMapper.toResponseDto(task);
+    }
+
+
+    @Override
+    public Task findTaskEntityById(Long id) {
+        return taskRepository.findByTaskIdAndDeletedFalse(id).orElseThrow(() -> new ResourceNotFoundException("Task with id " + id + " not found"));
+    }
+
+    @Override
+    public List<TaskResponseDTO> findAllTasks() {
+
+        List<Task> tasks = taskRepository.findAllByDeletedFalse().orElseThrow(() -> new ResourceNotFoundException("No tasks found"));
+        return ResponseTaskMapper.toResponseDtoList(tasks);
+    }
+
+    @Override
+    public Task updateTaskById(Long id, UpdateTaskDto dto){
+
+        Task existingTask = findTaskEntityById(id);
+        UpdateTaskMapper.toEntity(existingTask, dto);
+
+        return taskRepository.save(existingTask);
+    }
+
+    @Override
+    @Transactional
+    public void deleteTask(Long id) {
+        Task task = findTaskEntityById(id);
+        if(task.isDeleted()){
+            throw new ResourceNotFoundException("Task with id " + id + " does not exist");
+        }
+        task.setDeleted(true);
+        taskRepository.save(task);
+    }
+    
+    public TaskResponseDTO ResourceNotFound(CreateTaskDto createTaskDto, Throwable throwable) {
+	    return TaskResponseDTO.builder()
+	            .taskId(null)
+	            .workOrderId(createTaskDto.getWorkOrderId())
+	            .description("Fallback: WorkOrder/IAM service unavailable")
+	            .assignedTo(createTaskDto.getAssignedTo())
+	            .dueDate(null)
+	            .status("FAILED")
+	            .build();
+    }
+}

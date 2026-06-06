@@ -1,0 +1,20 @@
+package com.cts.servicerequest.client;
+
+import com.cts.servicerequest.dto.CitizenDTO;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
+/**
+ * Feign client to call citizen-service.
+ * fallback = CitizenServiceFallback.class handles circuit-open / service-down scenarios.
+ */
+@FeignClient(
+    name = "citizen-service",
+    fallback = CitizenServiceFallback.class
+)
+public interface CitizenServiceClient {
+
+    @GetMapping("/api/citizens/{id}")
+    ApiResponseWrapper<CitizenDTO> getCitizenById(@PathVariable("id") Long id);
+}

@@ -1,0 +1,5 @@
+package com.cts.servicerequest.client;
+
+public class CustomeFeignClientError {
+
+}

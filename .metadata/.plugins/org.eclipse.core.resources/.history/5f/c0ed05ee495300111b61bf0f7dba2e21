@@ -1,0 +1,11 @@
+package com.cts.aspect;
+
+public class Snippet {
+	resilience4j.circuitbreaker.instances.citizenServiceCB.slidingWindowSize=10
+	resilience4j.circuitbreaker.instances.citizenServiceCB.failureRateThreshold=50
+	resilience4j.circuitbreaker.instances.citizenServiceCB.waitDurationInOpenState=10s
+	resilience4j.circuitbreaker.instances.citizenServiceCB.permittedNumberOfCallsInHalfOpenState=3
+	
+	spring.cloud.openfeign.circuitbreaker.enabled=true
+}
+
